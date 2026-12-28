@@ -5,6 +5,10 @@ It fetches confirmed payments and automatically settles the matching receivables
 
 ![CI](../../actions/workflows/ci.yml/badge.svg)
 
+![Demo](docs/demo.gif)
+
+*Demo of the project running. Full-quality video: [docs/demo.mp4](docs/demo.mp4)*
+
 It works with any pair of REST APIs, such as Stripe, Asaas or Mercado Pago on one side and QuickBooks, Conta Azul
 or Omie on the other. Each platform is a small adapter (see below).
 
