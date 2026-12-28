@@ -1,4 +1,4 @@
-"""APIs simuladas (httpx.MockTransport): usadas nos testes e no modo --demo, sem conectar em nada."""
+"""Simulated APIs (httpx.MockTransport): used by the tests and by --demo mode, connecting to nothing."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ import httpx
 class FakeGateway:
     def __init__(self, charges: list[dict], fail_first: list[int] | None = None):
         self.charges = charges
-        self.fail_first = list(fail_first or [])  # status a devolver antes de responder certo
+        self.fail_first = list(fail_first or [])  # statuses to return before answering correctly
         self.calls = 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -37,7 +37,7 @@ class FakeErp:
         if request.method == "GET" and request.url.path == "/receivables":
             inv = request.url.params["invoice_number"]
             if inv == self.broken_invoice:
-                return httpx.Response(422, text="registro bloqueado")
+                return httpx.Response(422, text="record locked")
             r = self.receivables.get(inv)
             return httpx.Response(200, json={"items": [r] if r else []})
         if request.method == "POST" and request.url.path.endswith("/settlements"):
@@ -52,8 +52,8 @@ class FakeErp:
 
 
 def charge(n: int, amount="150.00", paid_at="2026-12-10T10:00:00Z", method="BOLETO"):
-    return {"id": f"ch_{n}", "invoice_number": f"NF-{n}", "amount": amount, "paid_at": paid_at, "method": method}
+    return {"id": f"ch_{n}", "invoice_number": f"INV-{n}", "amount": amount, "paid_at": paid_at, "method": method}
 
 
 def receivable(n: int, amount="150.00", status="OPEN"):
-    return {"id": f"rec_{n}", "invoice_number": f"NF-{n}", "amount": amount, "status": status}
+    return {"id": f"rec_{n}", "invoice_number": f"INV-{n}", "amount": amount, "status": status}

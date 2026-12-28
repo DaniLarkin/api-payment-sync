@@ -1,8 +1,8 @@
-"""Adaptadores REST genéricos (gateway e ERP).
+"""Generic REST adapters (gateway and ERP).
 
-Cada método traduz o JSON da API para o formato interno (Charge / Receivable).
-Para uma plataforma real, copie esta classe para `sync/adapters/`, ajuste URLs e nomes
-dos campos (veja `sync/adapters/exemplo_plataforma.py`).
+Each method translates the API's JSON into the internal format (Charge / Receivable).
+For a real platform, copy this class into `sync/adapters/` and adjust URLs and field
+names (see `sync/adapters/platform_template.py`).
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .ports import Charge, Receivable
 
 
 class RestGateway:
-    """API REST genérica de pagamentos: GET /charges?status=PAID&paid_since=...&limit=&offset="""
+    """Generic payments REST API: GET /charges?status=PAID&paid_since=...&limit=&offset="""
 
     def __init__(self, client: RetryingClient, page_size: int = 100):
         self.client, self.page_size = client, page_size
@@ -32,7 +32,7 @@ class RestGateway:
 
 
 class RestErp:
-    """API REST genérica de ERP: GET /receivables?invoice_number= e POST /receivables/{id}/settlements"""
+    """Generic ERP REST API: GET /receivables?invoice_number= and POST /receivables/{id}/settlements"""
 
     def __init__(self, client: RetryingClient):
         self.client = client
@@ -50,5 +50,5 @@ class RestErp:
             "method": charge.method, "external_id": charge.id})
 
 
-# nomes antigos, mantidos por compatibilidade
+# legacy names, kept for compatibility
 GatewayClient, ErpClient = RestGateway, RestErp

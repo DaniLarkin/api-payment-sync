@@ -1,34 +1,34 @@
-# 💳 API Payment Sync: baixa automática de boletos no ERP
+# 💳 API Payment Sync: automatic invoice settlement in the ERP
 
-Integração em Python entre um **gateway de pagamentos** (boletos e Pix) e um **ERP financeiro**.
-Ela busca os pagamentos confirmados e dá baixa automática nas contas a receber, sem trabalho manual.
+A Python integration between a **payment gateway** (boleto and Pix) and a **finance ERP**.
+It fetches confirmed payments and automatically settles the matching receivables, with no manual work.
 
 ![CI](../../actions/workflows/ci.yml/badge.svg)
 
-Funciona com qualquer par de APIs REST, como Asaas, Iugu ou Mercado Pago de um lado e Conta Azul, Omie ou Bling do outro.
-Basta adaptar os dois clientes em `sync/clients.py`.
+It works with any pair of REST APIs, such as Stripe, Asaas or Mercado Pago on one side and QuickBooks, Conta Azul
+or Omie on the other. Each platform is a small adapter (see below).
 
-## O que ela resolve
+## Real-world problems it handles
 
-| Situação real | Como a integração trata |
+| Situation | How the integration handles it |
 |---|---|
-| A API cai ou fica lenta (erros 502, 503, timeout) | Tenta de novo com espera crescente (1s, 2s, 4s...) |
-| Limite de requisições (429) | Respeita o `Retry-After` informado pela API |
-| A sincronização roda duas vezes | **Idempotente**: não duplica nenhuma baixa |
-| Muitos pagamentos | Lê todas as páginas da API |
-| Valor pago diferente do valor da fatura | **Não dá baixa** e coloca no relatório para revisão |
-| Fatura não existe no ERP | Coloca no relatório |
-| Um registro com erro | Os outros continuam sendo processados |
-| Token inválido | Para tudo com uma mensagem clara |
-| Centavos | Usa `Decimal`, sem erros de arredondamento de float |
+| The API goes down or slows down (502, 503, timeouts) | Retries with exponential backoff (1s, 2s, 4s...) |
+| Rate limiting (429) | Honors the API's `Retry-After` header |
+| The sync runs twice | **Idempotent**: never settles the same invoice twice |
+| Lots of payments | Reads every page of the API |
+| Amount paid differs from the invoice | **Does not settle**; flags it in the report for review |
+| Invoice doesn't exist in the ERP | Flags it in the report |
+| One record fails | All the others are still processed |
+| Invalid token | Stops right away with a clear message |
+| Cents | Uses `Decimal`, no floating-point rounding bugs |
 
-Ao final, mostra um relatório:
+At the end it prints a report:
 ```
-Baixados: 42 | Já baixados: 3 | Não encontrados: 1 | Valor divergente: 1 | Erros: 0
+Settled: 42 | Already settled: 3 | Not found: 1 | Amount mismatch: 1 | Errors: 0
 ```
-O código de saída é `1` quando algo precisa de atenção, o que facilita alertas no cron, no n8n ou no GitHub Actions.
+The exit code is `1` when something needs attention, which makes alerts easy from cron, n8n or GitHub Actions.
 
-## Demonstração (sem conectar em nada)
+## Demo (connects to nothing)
 
 ```bash
 pip install -r requirements.txt
@@ -36,67 +36,67 @@ python -m sync --demo
 ```
 
 ```
-Modo demonstração: gateway e ERP simulados
+Demo mode: simulated gateway and ERP
 
-   ↻ API instável, nova tentativa em 1s (simulado)
-   ↻ API instável, nova tentativa em 2s (simulado)
+   ↻ unstable API, retrying in 1s (simulated)
+   ↻ unstable API, retrying in 2s (simulated)
 
-Baixados: 17 | Já baixados: 3 | Não encontrados: 1 | Valor divergente: 1 | Erros: 0
-Baixas gravadas no ERP simulado: 17
-   ⚠ revisar: NF-90: ERP 150.00 x pago 140.00
-   ⚠ revisar: NF-91
+Settled: 17 | Already settled: 3 | Not found: 1 | Amount mismatch: 1 | Errors: 0
+Settlements written to the simulated ERP: 17
+   ⚠ review: INV-90: ERP 150.00 vs paid 140.00
+   ⚠ review: INV-91
 ```
 
-O cenário simula um mês real: pagamentos via Pix e boleto, faturas já baixadas, um cliente que pagou a menos,
-um pagamento sem fatura e uma API que cai duas vezes antes de responder.
+The scenario simulates a real month: Pix and boleto payments, invoices that were already settled, a customer who
+underpaid, a payment with no invoice, and an API that fails twice before answering.
 
-## Conectando plataformas reais
+## Connecting real platforms
 
-A regra de negócio só conversa com dois **contratos** (`sync/ports.py`): `PaymentGateway` e `Erp`.
-Cada plataforma é um **adaptador** que traduz a API dela para esses contratos. Trocar de plataforma não mexe na regra.
+The business rule only talks to two **contracts** (`sync/ports.py`): `PaymentGateway` and `Erp`.
+Each platform is an **adapter** that translates its API into those contracts. Switching platforms never touches the rule.
 
 ```
-gateway real ─► adaptador ─┐                      ┌─► adaptador ─► ERP real
-                           ├─► PaymentSync (regra)─┤
-gateway demo ─► adaptador ─┘                      └─► adaptador ─► ERP demo
+real gateway ─► adapter ─┐                        ┌─► adapter ─► real ERP
+                         ├─► PaymentSync (rule) ──┤
+demo gateway ─► adapter ─┘                        └─► adapter ─► demo ERP
 ```
 
-1. Copie `sync/adapters/exemplo_plataforma.py` (ex.: `asaas.py`) e ajuste os pontos marcados com `TROCAR`:
-   endpoints, nomes dos campos e status, conforme a documentação oficial.
-2. Registre o adaptador em `sync/adapters/__init__.py`.
-3. Rode:
+1. Copy `sync/adapters/platform_template.py` (e.g. to `stripe.py`) and change every spot marked `CHANGE`:
+   endpoints, field names and statuses, following the platform's official docs.
+2. Register the adapter in `sync/adapters/__init__.py`.
+3. Run:
 
 ```bash
-export GATEWAY=asaas GATEWAY_URL=https://... GATEWAY_TOKEN=...
-export ERP=contaazul ERP_URL=https://... ERP_TOKEN=...
-python -m sync --dry-run   # mostra o que faria, sem alterar nada
-python -m sync             # executa e salva a data da última sincronização
+export GATEWAY=stripe GATEWAY_URL=https://... GATEWAY_TOKEN=...
+export ERP=quickbooks ERP_URL=https://... ERP_TOKEN=...
+python -m sync --dry-run   # shows what it would do, changes nothing
+python -m sync             # runs and stores the last sync timestamp
 ```
 
-Os retries, a paginação, a idempotência, o relatório e os testes continuam valendo para qualquer adaptador novo.
+Retries, pagination, idempotency, the report and the tests keep working for any new adapter.
 
-## Testes
+## Tests
 
 ```bash
 pytest -q
 ```
 
-15 testes usam APIs simuladas (`httpx.MockTransport`), sem depender de sistemas reais. Eles cobrem: paginação com 250
-pagamentos, retry e backoff, rate limit, idempotência, divergência de valor, erro de arredondamento, token inválido,
-falha isolada de um registro, dry-run, sincronização incremental, o modelo de adaptador e o cenário de demonstração.
+15 tests use simulated APIs (`httpx.MockTransport`) and don't depend on any real system. They cover: pagination with
+250 payments, retries and backoff, rate limiting, idempotency, amount mismatch, float rounding, invalid token,
+isolated record failure, dry run, incremental sync, the adapter template and the demo scenario.
 
-## Estrutura
+## Project layout
 
 ```
-sync/ports.py                  contratos (PaymentGateway, Erp) e formatos internos
-sync/service.py                regra de negócio + relatório
-sync/http.py                   cliente HTTP com retry e erros claros
-sync/clients.py                adaptadores REST genéricos
-sync/adapters/                 adaptadores de plataformas + modelo para criar novos
-sync/fake_apis.py, demo.py     APIs simuladas e cenário de demonstração
-sync/__main__.py               linha de comando
-tests/                         testes
+sync/ports.py                  contracts (PaymentGateway, Erp) and internal formats
+sync/service.py                business rule + report
+sync/http.py                   HTTP client with retries and clear errors
+sync/clients.py                generic REST adapters
+sync/adapters/                 platform adapters + template for new ones
+sync/fake_apis.py, demo.py     simulated APIs and demo scenario
+sync/__main__.py               command line
+tests/                         tests
 ```
 
 ---
-Feito por **Danielli Larkin**: QA & AI Engineer, especialista em automação de APIs.
+Built by **Danielli Larkin**: QA & AI Engineer specialized in API automation.

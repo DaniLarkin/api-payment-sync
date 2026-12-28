@@ -1,4 +1,4 @@
-"""Regra de negócio: baixa automática no ERP dos boletos pagos no gateway."""
+"""Business rule: automatically settle in the ERP the invoices paid through the payment gateway."""
 from __future__ import annotations
 
 import json
@@ -25,13 +25,13 @@ class SyncReport:
         return bool(self.not_found or self.amount_mismatch or self.errors)
 
     def summary(self) -> str:
-        return (f"Baixados: {len(self.settled)} | Já baixados: {len(self.already_settled)} | "
-                f"Não encontrados: {len(self.not_found)} | Valor divergente: {len(self.amount_mismatch)} | "
-                f"Erros: {len(self.errors)}")
+        return (f"Settled: {len(self.settled)} | Already settled: {len(self.already_settled)} | "
+                f"Not found: {len(self.not_found)} | Amount mismatch: {len(self.amount_mismatch)} | "
+                f"Errors: {len(self.errors)}")
 
 
 class SyncState:
-    """Guarda a data da última sincronização para buscar só o que é novo."""
+    """Stores the last sync timestamp so only new payments are fetched."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -55,8 +55,8 @@ class PaymentSync:
                 self._process(charge, report)
             except AuthError:
                 raise
-            except ApiError as exc:  # um boleto com problema não impede os outros
-                log.error("Erro no boleto %s: %s", charge.invoice_number, exc)
+            except ApiError as exc:  # one bad record must not stop the others
+                log.error("Error on invoice %s: %s", charge.invoice_number, exc)
                 report.errors.append(f"{charge.invoice_number}: {exc}")
         log.info(report.summary())
         return report, newest
@@ -67,10 +67,10 @@ class PaymentSync:
             report.not_found.append(charge.invoice_number)
             return
         if receivable.status == "PAID":
-            report.already_settled.append(charge.invoice_number)  # idempotente: rodar 2x não duplica a baixa
+            report.already_settled.append(charge.invoice_number)  # idempotent: running twice never settles twice
             return
         if charge.amount != receivable.amount:
-            report.amount_mismatch.append(f"{charge.invoice_number}: ERP {receivable.amount} x pago {charge.amount}")
+            report.amount_mismatch.append(f"{charge.invoice_number}: ERP {receivable.amount} vs paid {charge.amount}")
             return
         if not self.dry_run:
             self.erp.settle(receivable.id, charge)

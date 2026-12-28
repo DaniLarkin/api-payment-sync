@@ -1,8 +1,8 @@
-"""Contratos das duas pontas da integração.
+"""Contracts for both ends of the integration.
 
-A regra de negócio (service.py) só conhece estas interfaces. Para ligar uma plataforma real
-(Asaas, Iugu, Mercado Pago, Conta Azul, Omie, Bling...), crie uma classe que cumpra o contrato
-em `sync/adapters/` e registre em `sync/adapters/__init__.py`. Nada mais muda.
+The business rule (service.py) only knows these interfaces. To plug in a real platform
+(Stripe, Asaas, Mercado Pago, QuickBooks, Conta Azul, Omie...), write a class that fulfils the
+contract in `sync/adapters/` and register it in `sync/adapters/__init__.py`. Nothing else changes.
 """
 from __future__ import annotations
 
@@ -13,17 +13,17 @@ from typing import Iterator, Protocol
 
 @dataclass
 class Charge:
-    """Pagamento confirmado no gateway, já no formato interno."""
+    """Payment confirmed by the gateway, already in the internal format."""
     id: str
     invoice_number: str
     amount: Decimal
-    paid_at: str  # ISO 8601, ex.: 2026-12-10T10:00:00Z
-    method: str   # BOLETO | PIX | CARTAO
+    paid_at: str  # ISO 8601, e.g. 2026-12-10T10:00:00Z
+    method: str   # BOLETO | PIX | CARD
 
 
 @dataclass
 class Receivable:
-    """Conta a receber no ERP, já no formato interno."""
+    """Receivable in the ERP, already in the internal format."""
     id: str
     invoice_number: str
     amount: Decimal

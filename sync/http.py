@@ -1,4 +1,4 @@
-"""Cliente HTTP com retry: erros temporários (429/5xx/timeout) não derrubam a sincronização."""
+"""HTTP client with retries: temporary errors (429/5xx/timeouts) don't break the sync."""
 from __future__ import annotations
 
 import logging
@@ -15,7 +15,7 @@ class ApiError(Exception):
 
 
 class AuthError(ApiError):
-    """Token inválido: não adianta continuar, a sincronização inteira para."""
+    """Invalid token: there is no point in continuing, the whole sync stops."""
 
 
 class RetryingClient:
@@ -31,7 +31,7 @@ class RetryingClient:
                 r = self.http.request(method, path, **kwargs)
             except httpx.TransportError as exc:
                 if attempt == self.max_retries:
-                    raise ApiError(f"{method} {path}: falha de rede ({exc})") from exc
+                    raise ApiError(f"{method} {path}: network failure ({exc})") from exc
                 self._wait(attempt, None)
                 continue
             if r.status_code in RETRYABLE and attempt < self.max_retries:
@@ -39,11 +39,11 @@ class RetryingClient:
                 self._wait(attempt, r.headers.get("Retry-After"))
                 continue
             if r.status_code in (401, 403):
-                raise AuthError(f"{method} {path}: acesso negado ({r.status_code}). Verifique o token.")
+                raise AuthError(f"{method} {path}: access denied ({r.status_code}). Check the token.")
             if r.status_code >= 400:
-                raise ApiError(f"{method} {path}: erro {r.status_code} - {r.text[:200]}")
+                raise ApiError(f"{method} {path}: error {r.status_code} - {r.text[:200]}")
             return r.json() if r.content else {}
-        raise ApiError(f"{method} {path}: esgotou as tentativas")
+        raise ApiError(f"{method} {path}: retries exhausted")
 
     def _wait(self, attempt: int, retry_after: str | None):
         delay = float(retry_after) if retry_after and retry_after.isdigit() else self.backoff * 2 ** attempt
