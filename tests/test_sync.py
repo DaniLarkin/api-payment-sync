@@ -4,7 +4,7 @@ import pytest
 from sync.clients import ErpClient, GatewayClient
 from sync.http import ApiError, RetryingClient
 from sync.service import PaymentSync, SyncState
-from tests.fakes import FakeErp, FakeGateway, charge, receivable
+from sync.fake_apis import FakeErp, FakeGateway, charge, receivable
 
 SINCE = "2026-12-01T00:00:00Z"
 

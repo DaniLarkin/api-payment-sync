@@ -1,4 +1,4 @@
-"""APIs falsas (httpx.MockTransport): testam a integração sem depender de sistemas reais."""
+"""APIs simuladas (httpx.MockTransport): usadas nos testes e no modo --demo, sem conectar em nada."""
 from __future__ import annotations
 
 import json

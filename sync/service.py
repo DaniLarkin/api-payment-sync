@@ -4,11 +4,10 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from decimal import Decimal
 from pathlib import Path
 
-from .clients import ErpClient, GatewayClient
 from .http import ApiError, AuthError
+from .ports import Erp, PaymentGateway
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +44,7 @@ class SyncState:
 
 
 class PaymentSync:
-    def __init__(self, gateway: GatewayClient, erp: ErpClient, dry_run: bool = False):
+    def __init__(self, gateway: PaymentGateway, erp: Erp, dry_run: bool = False):
         self.gateway, self.erp, self.dry_run = gateway, erp, dry_run
 
     def run(self, since: str) -> tuple[SyncReport, str]:
@@ -67,13 +66,12 @@ class PaymentSync:
         if receivable is None:
             report.not_found.append(charge.invoice_number)
             return
-        if receivable["status"] == "PAID":
+        if receivable.status == "PAID":
             report.already_settled.append(charge.invoice_number)  # idempotente: rodar 2x não duplica a baixa
             return
-        expected = Decimal(str(receivable["amount"]))
-        if charge.amount != expected:
-            report.amount_mismatch.append(f"{charge.invoice_number}: ERP {expected} x pago {charge.amount}")
+        if charge.amount != receivable.amount:
+            report.amount_mismatch.append(f"{charge.invoice_number}: ERP {receivable.amount} x pago {charge.amount}")
             return
         if not self.dry_run:
-            self.erp.settle(receivable["id"], charge)
+            self.erp.settle(receivable.id, charge)
         report.settled.append(charge.invoice_number)
