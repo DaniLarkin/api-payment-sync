@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+.sync_state.json
+.env
+.venv/
